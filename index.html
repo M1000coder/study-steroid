@@ -1,0 +1,166 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Study Steroid — flashcards, quiz, focus</title>
+<meta name="description" content="Free local-first flashcards with SM-2, quiz from your text, Pomodoro and stats. One file, no account.">
+<style>
+:root{--bg:#0b1020;--card:#151c33;--line:#2a355c;--txt:#eef2ff;--mut:#9aa7cc;--acc:#7c5cff;--acc2:#00d4a6;--warn:#ffb020;--bad:#ff5c7a;--r:16px}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(900px 500px at 80% -10%,#2a1e6b,transparent),var(--bg);color:var(--txt)}
+header,main{max-width:980px;margin:auto;padding:16px}h1{margin:4px 0;font-size:clamp(28px,6vw,44px)}h2{margin:0 0 10px}.sub{color:var(--mut)}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}button,.btn{background:var(--acc);color:#fff;border:0;border-radius:12px;padding:11px 16px;font-weight:700;cursor:pointer;font-size:15px}
+button.ghost{background:transparent;border:1px solid var(--line);color:var(--txt)}button.on{background:var(--acc2);color:#04241c}button:active{transform:scale(.98)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+input,textarea,select{width:100%;background:#0d1429;color:var(--txt);border:1px solid var(--line);border-radius:12px;padding:11px;margin:5px 0 10px;font:inherit}
+label{font-size:13px;color:var(--mut);font-weight:700}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1}.row button{flex:0 1 auto}
+.big{font-size:42px;font-weight:900}.mut{color:var(--mut)}.flash{min-height:190px;display:grid;place-items:center;text-align:center;font-size:clamp(20px,5vw,30px);cursor:pointer;padding:24px}
+.bar{height:10px;background:#0d1429;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2))}
+.pill{display:inline-block;padding:3px 10px;border:1px solid var(--line);border-radius:99px;font-size:12px;color:var(--mut);margin:2px}
+.grades button{flex:1}.again{background:var(--bad)}.hard{background:var(--warn);color:#231600}.good{background:var(--acc2);color:#04241c}
+li{margin:7px 0}.opt{display:block;width:100%;text-align:left;margin:7px 0;background:#0d1429;border:1px solid var(--line)}
+.opt.right{border-color:var(--acc2);background:#063b2e}.opt.wrong{border-color:var(--bad);background:#3b1220}
+.chart{display:flex;gap:6px;align-items:end;height:90px}.chart div{flex:1;background:linear-gradient(var(--acc),var(--acc2));border-radius:6px 6px 0 0;min-height:4px}
+.hide{display:none}@media(max-width:560px){header,main{padding:12px}button{padding:12px}}
+</style></head><body>
+<header><div class="pill">💉 STUDY STEROID · free · local-first · no account</div>
+<h1>Remember more.<br>Study less, smarter.</h1>
+<p class="sub"><b>Problem:</b> rereading feels productive and forgets fast. <b>Result:</b> SM-2 spaced repetition + instant quiz from your own text + Pomodoro, in one file. Your data never leaves this device.</p>
+<nav id="tabs"></nav></header>
+<main>
+<section id="view-review"></section>
+<section id="view-cards" class="hide"></section>
+<section id="view-quiz" class="hide"></section>
+<section id="view-focus" class="hide"></section>
+<section id="view-stats" class="hide"></section>
+<section id="view-data" class="hide"></section>
+<p class="mut" style="text-align:center">MIT · Works offline after first load · Export regularly — browser storage can be cleared.</p>
+</main>
+<script>
+/*CORE_START*/
+"use strict";
+const DAY=864e5;
+function sm2(card,grade,now){now=now||Date.now();grade=Math.max(0,Math.min(5,grade|0));
+ let ease=card.ease||2.5,reps=card.reps||0,interval=card.interval||0;
+ if(grade<3){reps=0;interval=1}else{reps++;interval=reps===1?1:reps===2?6:Math.max(1,Math.round(interval*ease))}
+ ease=Math.max(1.3,+(ease+0.1-(5-grade)*(0.08+(5-grade)*0.02)).toFixed(3));
+ return {...card,ease,reps,interval,due:now+interval*DAY,last:now,lapses:(card.lapses||0)+(grade<3?1:0)}}
+const STOP=new Set("the and for with that this from are was were has have had not but you your they them then than into over under about after before because which while where when what would could should their there these those being been will just like more most other some such only also very can its it is in on of to a an as at by or be".split(" "));
+function keywords(text){const f={};(text.toLowerCase().match(/[a-zà-ÿ][a-zà-ÿ'-]{4,}/g)||[]).forEach(w=>{if(!STOP.has(w))f[w]=(f[w]||0)+1});
+ return Object.entries(f).sort((a,b)=>b[1]-a[1]||b[0].length-a[0].length).map(e=>e[0])}
+function rng(seed){let s=seed>>>0||1;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
+function shuffle(a,r){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function generateQuiz(text,count,seed){count=count||8;const r=rng(seed||42),keys=keywords(text);
+ const sents=(text.replace(/\s+/g," ").match(/[^.!?]+[.!?]+/g)||[text]).map(s=>s.trim()).filter(s=>s.length>35);
+ const out=[];
+ for(const s of shuffle(sents,r)){if(out.length>=count)break;
+  const inS=keys.filter(k=>new RegExp("\\b"+k.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"\\b","i").test(s));
+  if(!inS.length)continue;const ans=inS[0];
+  const dist=shuffle(keys.filter(k=>k!==ans),r).slice(0,3);if(dist.length<3)continue;
+  out.push({q:s.replace(new RegExp("\\b"+ans+"\\b","i"),"_____"),answer:ans,options:shuffle([ans,...dist],r)});}
+ return out}
+function computeStats(cards,log,now){now=now||Date.now();const due=cards.filter(c=>(c.due||0)<=now).length;
+ const today=log.filter(e=>new Date(e.at).toDateString()===new Date(now).toDateString());
+ const graded=log.filter(e=>typeof e.grade==="number");
+ const retention=graded.length?Math.round(100*graded.filter(e=>e.grade>=3).length/graded.length):null;
+ const days=new Set(log.map(e=>new Date(e.at).toDateString()));let streak=0,d=new Date(now);
+ if(!days.has(d.toDateString()))d=new Date(now-DAY);
+ while(days.has(d.toDateString())){streak++;d=new Date(d-DAY)}
+ const last7=[...Array(7)].map((_,i)=>{const day=new Date(now-(6-i)*DAY).toDateString();
+  return{day:day.slice(0,3),n:log.filter(e=>new Date(e.at).toDateString()===day).length}});
+ return{total:cards.length,due,today:today.length,retention,streak,last7,
+  focusMin:Math.round(log.filter(e=>e.type==="focus").reduce((a,e)=>a+(e.minutes||0),0))}}
+function pomoPlan(focusMin,breakMin,rounds){const p=[];for(let i=0;i<rounds;i++){p.push({kind:"focus",minutes:focusMin});
+ if(i<rounds-1)p.push({kind:"break",minutes:breakMin})}return p}
+const Core={sm2,keywords,generateQuiz,computeStats,pomoPlan,DAY};
+if(typeof module!=="undefined")module.exports=Core;
+/*CORE_END*/
+</script>
+<script>
+"use strict";
+const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const KEY="study-steroid-v1";let S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!Array.isArray(S.cards))S={cards:[
+ {id:1,deck:"Demo",front:"What does SM-2 schedule?",back:"The next review — sooner if you forgot, later if you remembered easily.",ease:2.5,reps:0,interval:0,due:0},
+ {id:2,deck:"Demo",front:"Best cure for rereading?",back:"Retrieval practice: close the book and recall it.",ease:2.5,reps:0,interval:0,due:0}],
+ log:[],quizText:"Photosynthesis converts sunlight, water and carbon dioxide into oxygen and glucose inside chloroplasts. Mitochondria release energy from glucose through cellular respiration. The cell membrane controls which substances enter and leave the cell."};
+const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
+const views=["review","cards","quiz","focus","stats","data"];
+$("#tabs").innerHTML=views.map(v=>`<button data-v="${v}" class="${v==="review"?"on":"ghost"}">${{review:"🔁 Review",cards:"🃏 Cards",quiz:"❓ Quiz",focus:"🍅 Focus",stats:"📊 Stats",data:"💾 Data"}[v]}</button>`).join("");
+document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>{views.forEach(v=>$("#view-"+v).classList.toggle("hide",v!==b.dataset.v));
+ document.querySelectorAll("#tabs button").forEach(x=>x.className=x===b?"on":"ghost");render()});
+let flipped=false,quiz=[],qi=0,qScore=0,timer=null,left=25*60,phase="focus";
+const dueCards=()=>S.cards.filter(c=>(c.due||0)<=Date.now()).sort((a,b)=>(a.due||0)-(b.due||0));
+function render(){renderReview();renderCards();renderQuiz();renderFocus();renderStats();renderData()}
+function renderReview(){const d=dueCards(),c=d[0];
+ $("#view-review").innerHTML=`<div class="card"><h2>Review <span class="pill">${d.length} due</span><span class="pill">${S.cards.length} cards</span></h2>
+ ${c?`<div class="flash card" id="flash" role="button" tabindex="0"><div><div class="mut">${esc(c.deck||"Deck")} · tap to flip</div><p>${esc(flipped?c.back:c.front)}</p></div></div>
+ ${flipped?`<div class="row grades" style="margin-top:12px">
+  <button class="again" data-g="1">Again<br><small>&lt;1d</small></button><button class="hard" data-g="3">Hard</button>
+  <button class="good" data-g="4">Good</button><button data-g="5">Easy</button></div>`:`<p class="mut">Recall the answer out loud first — that effort is the learning.</p>`}`
+ :`<p>🎉 Nothing due. Add cards or make a quiz from your notes.</p>`}</div>`;
+ const f=$("#flash");if(f)f.onclick=()=>{flipped=!flipped;renderReview()};
+ document.querySelectorAll("[data-g]").forEach(b=>b.onclick=()=>{const i=S.cards.findIndex(x=>x.id===c.id);
+  S.cards[i]=Core.sm2(c,+b.dataset.g);S.log.push({at:Date.now(),grade:+b.dataset.g,type:"review"});
+  flipped=false;save();render()})}
+function renderCards(){$("#view-cards").innerHTML=`<div class="grid"><div class="card"><h2>Add a card</h2>
+ <label>Deck</label><input id="deck" value="My deck"><label>Front (question)</label><textarea id="front" rows="2"></textarea>
+ <label>Back (answer)</label><textarea id="back" rows="3"></textarea><button id="add">Add card</button>
+ <h3>Bulk import</h3><p class="mut">One per line: <code>question | answer</code></p><textarea id="bulk" rows="4" placeholder="Capital of Japan? | Tokyo"></textarea>
+ <button class="ghost" id="bulkBtn">Import lines</button></div>
+ <div class="card"><h2>Your cards (${S.cards.length})</h2><ul>${S.cards.slice(0,100).map(c=>`<li><b>${esc(c.front)}</b><br><span class="mut">${esc(c.deck)} · due ${new Date(c.due||0).toLocaleDateString()} · ease ${c.ease||2.5}</span> <button class="ghost" data-del="${c.id}">✕</button></li>`).join("")||"<li>None yet.</li>"}</ul></div></div>`;
+ $("#add").onclick=()=>{if(!$("#front").value.trim()||!$("#back").value.trim())return alert("Fill front and back.");
+  S.cards.push({id:Date.now(),deck:$("#deck").value,front:$("#front").value.trim(),back:$("#back").value.trim(),ease:2.5,reps:0,interval:0,due:0});save();render()};
+ $("#bulkBtn").onclick=()=>{let n=0;$("#bulk").value.split("\n").forEach(l=>{const[a,b]=l.split("|").map(x=>(x||"").trim());
+  if(a&&b){S.cards.push({id:Date.now()+n,deck:$("#deck").value,front:a,back:b,ease:2.5,reps:0,interval:0,due:0});n++}});
+  save();render();alert(n+" cards added")};
+ document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{S.cards=S.cards.filter(c=>c.id!=b.dataset.del);save();render()})}
+function renderQuiz(){const q=quiz[qi];
+ $("#view-quiz").innerHTML=`<div class="card"><h2>Quiz from your text</h2>
+ <p class="mut">Paste notes or a chapter. Keywords are blanked out; distractors come from the same text. Heuristic, not an examiner — check odd questions.</p>
+ <textarea id="qtext" rows="6">${esc(S.quizText)}</textarea>
+ <div class="row"><button id="gen">Generate quiz</button><button class="ghost" id="toCards">Turn questions into flashcards</button></div>
+ <div id="qbox" style="margin-top:14px">${q?`<p class="mut">Question ${qi+1}/${quiz.length} · score ${qScore}</p><p style="font-size:19px">${esc(q.q)}</p>
+ ${q.options.map(o=>`<button class="opt" data-o="${esc(o)}">${esc(o)}</button>`).join("")}`
+ :quiz.length?`<p class="big">${qScore}/${quiz.length}</p><p>${qScore/quiz.length>=.8?"Strong. Review the misses as cards.":"Good start — turn this into flashcards and repeat tomorrow."}</p>`:""}</div></div>`;
+ $("#gen").onclick=()=>{S.quizText=$("#qtext").value;quiz=Core.generateQuiz(S.quizText,8,Date.now()%99999);qi=0;qScore=0;save();
+  if(!quiz.length)alert("Need longer sentences with distinctive keywords — paste more text.");renderQuiz()};
+ $("#toCards").onclick=()=>{if(!quiz.length)return alert("Generate a quiz first.");
+  quiz.forEach((x,i)=>S.cards.push({id:Date.now()+i,deck:"Quiz",front:x.q,back:x.answer,ease:2.5,reps:0,interval:0,due:0}));
+  save();alert(quiz.length+" flashcards added");render()};
+ document.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{const ok=b.dataset.o===q.answer;
+  b.classList.add(ok?"right":"wrong");if(ok)qScore++;
+  S.log.push({at:Date.now(),type:"quiz",grade:ok?4:1});save();
+  setTimeout(()=>{qi++;renderQuiz();renderStats()},700)})}
+function fmt(s){return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")}
+function renderFocus(){$("#view-focus").innerHTML=`<div class="card" style="text-align:center"><h2>🍅 Pomodoro</h2>
+ <div class="pill">${phase}</div><div class="big" id="clock">${fmt(left)}</div>
+ <div class="row" style="max-width:520px;margin:auto"><label>Focus min<input id="fmin" type="number" value="25" min="1" max="120"></label>
+ <label>Break min<input id="bmin" type="number" value="5" min="1" max="60"></label></div>
+ <div class="row" style="justify-content:center"><button id="start">${timer?"Pause":"Start"}</button>
+ <button class="ghost" id="reset">Reset</button><button class="ghost" id="skip">Skip phase</button></div>
+ <p class="mut">One task, phone face-down. When the bell rings, stand up.</p></div>`;
+ const done=()=>{clearInterval(timer);timer=null;
+  if(phase==="focus"){S.log.push({at:Date.now(),type:"focus",minutes:+$("#fmin").value});save()}
+  phase=phase==="focus"?"break":"focus";left=(phase==="focus"?+$("#fmin").value:+$("#bmin").value)*60;
+  try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}render()};
+ $("#start").onclick=()=>{if(timer){clearInterval(timer);timer=null;renderFocus();return}
+  timer=setInterval(()=>{left--;const c=$("#clock");if(c)c.textContent=fmt(Math.max(0,left));if(left<=0)done()},1000);renderFocus()};
+ $("#reset").onclick=()=>{clearInterval(timer);timer=null;phase="focus";left=(+$("#fmin").value||25)*60;renderFocus()};
+ $("#skip").onclick=done}
+function renderStats(){const st=Core.computeStats(S.cards,S.log),max=Math.max(1,...st.last7.map(d=>d.n));
+ $("#view-stats").innerHTML=`<div class="grid">
+ ${[["Due now",st.due],["Cards",st.total],["Reviewed today",st.today],["Retention",st.retention==null?"—":st.retention+"%"],["Day streak",st.streak+" 🔥"],["Focus minutes",st.focusMin]]
+ .map(([k,v])=>`<div class="card"><div class="mut">${k}</div><div class="big">${v}</div></div>`).join("")}
+ <div class="card"><h2>Last 7 days</h2><div class="chart">${st.last7.map(d=>`<div title="${d.day}: ${d.n}" style="height:${Math.max(4,d.n/max*100)}%"></div>`).join("")}</div>
+ <div class="row mut">${st.last7.map(d=>`<span style="text-align:center">${d.day}<br>${d.n}</span>`).join("")}</div></div></div>`}
+function download(name,text,type){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:type||"application/json"}));a.download=name;a.click()}
+function renderData(){$("#view-data").innerHTML=`<div class="card"><h2>Your data, your file</h2>
+ <p class="mut">Stored only in this browser (localStorage). Export before clearing site data or switching phone.</p>
+ <div class="row"><button id="exp">⬇ Export JSON</button><label class="btn ghost" style="text-align:center">⬆ Import JSON<input id="imp" type="file" accept=".json,application/json" class="hide"></label>
+ <button class="ghost" id="tsv">Export TSV (Anki)</button><button class="ghost" id="wipe">Erase all</button></div></div>`;
+ $("#exp").onclick=()=>download("study-steroid.json",JSON.stringify(S,null,2));
+ $("#tsv").onclick=()=>download("cards.tsv",S.cards.map(c=>[c.front,c.back,c.deck].join("\t")).join("\n"),"text/tab-separated-values");
+ $("#imp").onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{const d=JSON.parse(t);
+  if(!Array.isArray(d.cards))throw 0;S=d;save();render();alert("Imported "+d.cards.length+" cards")}).catch(()=>alert("Invalid file"))};
+ $("#wipe").onclick=()=>{if(confirm("Erase all cards and stats?")){localStorage.removeItem(KEY);location.reload()}}}
+render();
+</script></body></html>

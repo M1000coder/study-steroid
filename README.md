@@ -1,6 +1,9 @@
 # Study Steroid 💉🧠
 
-**One file. Free forever. Your data never leaves your device.**
+**Turn a chapter into flashcards and a quiz you will actually finish.**
+
+> Proof: SM-2 spaced repetition with due queue, quiz questions generated from your own text, Pomodoro timer and retention stats.
+> **Try it: open `index.html`, paste a chapter, review the first cards.**
 
 ![Study Steroid](assets/hero.svg)
 
